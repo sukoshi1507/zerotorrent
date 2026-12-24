@@ -124,7 +124,9 @@ fn capture(o: &Options, lang: Lang, out: &Path) -> Result<(), String> {
         Scene::Incoming => {
             let (answer, _) = std::sync::mpsc::channel();
             let files = vec![("debian-13.2.0-arm64-netinst.iso.torrent".to_owned(), 51_200)];
-            app.on_share(share::ShareEvent::Incoming { from: "Pixel 8".into(), files, answer }, now);
+            // asked 4 s ago: the panel is in place and the time left has started to go down
+            let asked = now.checked_sub(Duration::from_secs(4)).unwrap_or(now);
+            app.on_share(share::ShareEvent::Incoming { from: "Pixel 8".into(), files, answer }, asked);
         }
         Scene::Web => {
             app.web = Some(format!("http://192.168.1.20:{WEB_PORT}  {} 482913", tr(lang, Str::WebCode)));

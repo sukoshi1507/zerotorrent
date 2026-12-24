@@ -10,7 +10,7 @@ use crate::style::{ACCENT, BAR, BORDER, DIM, OK, PRIMARY, TEXT, WARN};
 use crate::{Canvas, Rgb, SCREEN_W};
 use zerostack_cardputer3d::cardputer::Cardputer;
 use zerostack_cardputer3d::chiptune;
-use zerostack_cardputer3d::demo::fx::{background, copper, fade, panel, wave_glyphs};
+use zerostack_cardputer3d::demo::fx::{background, copper, copper_span, fade, panel, wave_glyphs};
 use zerostack_cardputer3d::demo::starfield::Starfield;
 use zerostack_cardputer3d::demo::tesseract::tesseract;
 use zerostack_cardputer3d::demo::Timeline;
@@ -247,6 +247,61 @@ pub fn render(c: &mut Canvas, f: &Fonts, h: &Help) {
     centred(c, f, s(Str::HelpHint), 9, false, DIM, 155);
 }
 
+/// A LocalSend question, drawn as a demo scene in the middle of the screen: who sends, what, the time left to answer
+/// (`left` 1 to 0) and the keys. `t`: seconds since it was asked.
+pub fn incoming(c: &mut Canvas, f: &Fonts, lang: Lang, t: f32, left: f32, from: &str, files: &[(String, u64)]) {
+    let kick = TIMELINE.kick(t);
+    Starfield { count: 80, speed: 0.3, centre: (160, 85), sky: 0x05080a, star: 0xd8fff6 }.draw(c, t);
+    copper(c, 0, 9, t);
+    copper(c, 161, 9, t + 1.7);
+    // the panel comes in from small, then breathes on the beat
+    let grow = smooth(0.0, 0.35, t);
+    let (w, h) = ((280.0 * grow) as i32, (118.0 * grow) as i32 + (kick * 2.0) as i32);
+    let (x, y) = ((SCREEN_W - w) / 2, (crate::SCREEN_H - h) / 2);
+    if w < 40 {
+        return;
+    }
+    panel(c, x, y, w, h, mix(ACCENT, PRIMARY, kick));
+    copper_span(c, x + 1, w - 2, y + 1, 6, t * 1.3);
+    if grow < 1.0 {
+        return;
+    }
+    // the title rides a wave
+    let title = tr(lang, Str::IncomingTitle);
+    let advance = |ch: &str| f.width(ch, 13, true);
+    let tw: i32 = title.chars().map(|ch| advance(&ch.to_string()) + 1).sum();
+    let (glyphs, _) = wave_glyphs(title, (SCREEN_W - tw) / 2, y + 12, t, 2.5, HUE, advance);
+    for g in &glyphs {
+        f.draw(c, &g.ch, g.x + 1, g.y + 1, 13, true, 0x000000);
+        f.draw(c, &g.ch, g.x, g.y, 13, true, g.color);
+    }
+    let room = w - 24;
+    let line = format!("{} {}", from, tr(lang, Str::IncomingFrom));
+    centred(c, f, &f.clip(&line, 9, false, room), 9, false, TEXT, y + 36);
+    for (i, (name, size)) in files.iter().take(2).enumerate() {
+        let text = if *size > 0 { format!("{name}  {}", i18n::size(lang, *size)) } else { name.clone() };
+        centred(c, f, &f.clip(&text, 10, true, room), 10, true, PRIMARY, y + 52 + i as i32 * 14);
+    }
+    if files.len() > 2 {
+        centred(c, f, &format!("+ {}", files.len() - 2), 9, false, DIM, y + 80);
+    }
+    // the time left to answer, emptying
+    let (bx, bw) = (x + 20, w - 40);
+    c.fill_rect(bx, y + h - 34, bw, 3, 0x1c2a32);
+    c.fill_rect(bx, y + h - 34, (bw as f32 * left.clamp(0.0, 1.0)) as i32, 3, if left < 0.25 { WARN } else { ACCENT });
+    // the keys, the yes one pulsing
+    let keys = [("1", tr(lang, Str::KeyAccept), mix(OK, 0xffffff, kick * 0.5)), ("Esc", tr(lang, Str::KeyRefuse), DIM)];
+    let widths: Vec<i32> = keys.iter().map(|(k, l, _)| f.width(k, 10, true) + 8 + 6 + f.width(l, 10, false)).collect();
+    let mut kx = (SCREEN_W - widths.iter().sum::<i32>() - 24) / 2;
+    for ((k, l, col), kw) in keys.iter().zip(&widths) {
+        let cap = f.width(k, 10, true) + 8;
+        c.fill_rounded(kx, y + h - 24, cap, 15, BORDER);
+        f.draw(c, k, kx + 4, y + h - 23, 10, true, *col);
+        f.draw(c, l, kx + cap + 6, y + h - 22, 10, false, *col);
+        kx += kw + 24;
+    }
+}
+
 /// What ZeroTorrent is made with (names and licences, the same in every language).
 pub const CREDITS: [&str; 4] = ["librqbit · Apache-2.0", "Noto Sans · SIL OFL 1.1", "zerostack-cardputer3d · MIT", "ZeroTorrent · MIT"];
 
@@ -254,6 +309,20 @@ pub const CREDITS: [&str; 4] = ["librqbit · Apache-2.0", "Noto Sans · SIL OFL 
 mod tests {
     use super::*;
     use crate::i18n::LANGS;
+
+    #[test]
+    fn the_question_draws_at_every_moment_and_in_every_language() {
+        for lang in LANGS {
+            let Ok(f) = Fonts::load(lang) else { return };
+            assert!(f.width(tr(lang, Str::IncomingTitle), 13, true) + 30 < 280, "{lang:?}");
+            let mut c = Canvas::new(SCREEN_W, crate::SCREEN_H, 0);
+            let files = vec![("debian-13.8.0-arm64-netinst.iso.torrent".to_owned(), 56_748); 3];
+            for t in [0.0, 0.2, 1.0, 59.0] {
+                incoming(&mut c, &f, lang, t, 1.0 - t / 60.0, "Pixel 8", &files);
+            }
+            incoming(&mut c, &f, lang, 2.0, 0.5, "Pixel 8", &[("Film".into(), 0)]);
+        }
+    }
 
     #[test]
     fn the_scenes_follow_the_track() {

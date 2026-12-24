@@ -156,9 +156,9 @@ impl App {
         self.dirty = true;
     }
 
-    /// The help is open: the screen is kept on and redrawn at [`HELP_FRAME`].
+    /// The help or a LocalSend question is on screen: the screen is kept on and redrawn at [`HELP_FRAME`].
     pub fn animating(&self) -> bool {
-        self.help.is_some()
+        self.help.is_some() || self.incoming.is_some()
     }
 
     /// The music wanted now: its cue (a new one restarts it) and where to start in the track.
@@ -352,7 +352,7 @@ impl App {
             self.answer(false, now);
             self.dirty = true;
         }
-        if self.help.is_some() {
+        if self.animating() {
             self.dirty = true;
         }
         if self.banner.as_ref().is_some_and(|(_, _, at)| now.duration_since(*at) >= BANNER_FOR) {
@@ -363,11 +363,8 @@ impl App {
 
     /// When something has to change on the screen without a key: the end of a message.
     pub fn due(&self, now: Instant) -> Option<Duration> {
-        if self.help.is_some() {
+        if self.animating() {
             return Some(HELP_FRAME);
-        }
-        if let Some((_, at)) = &self.incoming {
-            return Some((*at + ASK_TIMEOUT).saturating_duration_since(now));
         }
         self.banner.as_ref().map(|(_, _, at)| (*at + BANNER_FOR).saturating_duration_since(now))
     }
@@ -396,6 +393,11 @@ impl App {
             help_t: self.help.map_or(0.0, |h| h.t(now)),
             web: self.web.as_deref(),
             localsend: self.localsend,
+            incoming_t: self.incoming.as_ref().map_or(0.0, |(_, at)| now.duration_since(*at).as_secs_f32()),
+            incoming_left: self
+                .incoming
+                .as_ref()
+                .map_or(1.0, |(_, at)| 1.0 - now.duration_since(*at).as_secs_f32() / ASK_TIMEOUT.as_secs_f32()),
         };
         f(&view)
     }

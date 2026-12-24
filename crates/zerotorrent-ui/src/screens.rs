@@ -65,6 +65,9 @@ pub struct View<'a> {
     pub web: Option<&'a str>,
     /// LocalSend runs.
     pub localsend: bool,
+    /// The LocalSend question: seconds since it was asked, and the share of its time left (1 to 0).
+    pub incoming_t: f32,
+    pub incoming_left: f32,
 }
 
 const LIST_ROWS: u16 = ROWS - 2;
@@ -260,26 +263,6 @@ fn delete(buf: &mut Buffer, v: &View) {
     Paragraph::new(text).style(st(style::TEXT)).render(Rect::new(inner.x + 1, inner.y, inner.width - 2, inner.height), buf);
 }
 
-fn incoming(buf: &mut Buffer, v: &View, from: &str, files: &[(String, u64)]) {
-    let inner = window(buf, 8, tr(v.lang, Str::IncomingTitle));
-    let mut text = vec![Line::from(vec![
-        Span::styled(from.to_owned(), st(style::PRIMARY).add_modifier(Modifier::BOLD)),
-        Span::raw(" "),
-        Span::styled(tr(v.lang, Str::IncomingFrom), st(style::DIM)),
-    ])];
-    let room = inner.height as usize - 1;
-    for (i, (name, size)) in files.iter().enumerate() {
-        if i + 1 == room && files.len() > room {
-            text.push(Line::styled(format!("+ {}", files.len() - i), st(style::DIM)));
-            break;
-        }
-        // a magnet link has no size yet
-        let size = if *size > 0 { format!("  {}", i18n::size(v.lang, *size)) } else { String::new() };
-        text.push(Line::from(vec![Span::styled(name.clone(), st(style::TEXT)), Span::styled(size, st(style::DIM))]));
-    }
-    Paragraph::new(text).style(st(style::TEXT)).render(Rect::new(inner.x + 1, inner.y, inner.width - 2, inner.height), buf);
-}
-
 fn detail(buf: &mut Buffer, v: &View) {
     let Some(t) = v.snapshot.torrents.get(v.selected) else { return };
     let l = v.lang;
@@ -407,7 +390,7 @@ pub fn layout(v: &View) -> Buffer {
         Overlay::Help => {} // drawn by `render`, off the grid
         Overlay::Detail => detail(&mut buf, v),
         Overlay::Settings { row, edit } => settings(&mut buf, v, *row, edit.as_deref()),
-        Overlay::Incoming { from, files } => incoming(&mut buf, v, from, files),
+        Overlay::Incoming { .. } => {} // drawn by `render`, off the grid
     }
     footer(&mut buf, v, keys);
     buf
@@ -417,6 +400,9 @@ pub fn render(canvas: &mut Canvas, fonts: &Fonts, v: &View) {
     if *v.overlay == Overlay::Help {
         let help = crate::demo::Help { lang: v.lang, t: v.help_t, watch_dir: v.watch_dir, download_dir: v.download_dir };
         return crate::demo::render(canvas, fonts, &help);
+    }
+    if let Overlay::Incoming { from, files } = v.overlay {
+        return crate::demo::incoming(canvas, fonts, v.lang, v.incoming_t, v.incoming_left, from, files);
     }
     canvas.fill_rect(0, 0, canvas.w, canvas.h, style::BACKGROUND);
     grid::paint(canvas, fonts, &layout(v));
@@ -453,6 +439,8 @@ mod tests {
             help_t: 0.0,
             web: Some("http://192.168.1.20:8090  code 123456"),
             localsend: true,
+            incoming_t: 0.0,
+            incoming_left: 1.0,
         }
     }
 
@@ -495,15 +483,12 @@ mod tests {
     }
 
     #[test]
-    fn the_web_row_shows_the_address_and_code_and_a_transfer_is_asked() {
+    fn the_web_and_localsend_rows_say_what_runs() {
         let s = demo::snapshot();
         let t = text_of(&layout(&view(&s, &Overlay::Settings { row: 8, edit: None }, Lang::Fr)));
         assert!(t.contains("Page web (téléphone)*") && t.contains("http://192.168.1.20:8090  code 123456"), "{t}");
         let t = text_of(&layout(&view(&s, &Overlay::Settings { row: 7, edit: None }, Lang::Fr)));
         assert!(t.contains("Recevoir par LocalSend*") && t.contains("ZeroTorrent"), "{t}");
-        let o = Overlay::Incoming { from: "Pixel 8".into(), files: vec![("debian.torrent".into(), 50_000)] };
-        let t = text_of(&layout(&view(&s, &o, Lang::Fr)));
-        assert!(t.contains("Pixel 8") && t.contains("debian.torrent") && t.contains("accepter"), "{t}");
     }
 
     #[test]

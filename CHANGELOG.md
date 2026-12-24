@@ -3,6 +3,8 @@
 ## Unreleased
 
 - A magnet link sent as a text message with LocalSend is asked on screen and added (tried on the device).
+- The LocalSend question is a demo scene in the middle of the screen (starfield, copper bars, wavy title, time
+  left to answer); the screen stays on while it is asked.
 - LocalSend messages are kept up to 8192 characters (magnet links with many trackers).
 - `zerotorrent-send` example `send`: sends files or a magnet link to a device by its address.
 
