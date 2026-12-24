@@ -1,0 +1,35 @@
+[workspace]
+resolver = "2"
+members = ["crates/zerotorrent-core", "crates/zerotorrent-ui", "crates/zerotorrent-app", "crates/zerostack-platform"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.89"
+license = "MIT"
+
+[workspace.dependencies]
+# Layout and widgets only: the grid is painted on the family canvas, there is no terminal.
+ratatui = { version = "0.30", default-features = false, features = ["std", "layout-cache"] }
+libc = "0.2"
+png = "0.17"
+ab_glyph = "0.2"
+memmap2 = "0.9"
+# pinned by commit (tag v0.3.0): a tag can move, a commit cannot (needed by zerostack-platform)
+zerostack-cardputer3d = { git = "https://github.com/sukoshi1507/zerostack-cardputer3d", rev = "fc0c72d3a9fea25af8796290022ae689b77675ac" }
+# rustls (aws-lc) instead of OpenSSL: nothing to link at run time. No `watch`: ZeroTorrent looks at the folder itself.
+librqbit = { version = "9.1", default-features = false, features = ["rust-tls"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
+serde = { version = "1", features = ["derive"] }
+toml = "1"
+
+[workspace.lints.clippy]
+elidable_lifetime_names = "warn"
+needless_pass_by_value = "warn"
+unchecked_time_subtraction = "warn"
+
+[profile.release]
+# Small static binary for the device: link-time optimisation and no symbols.
+lto = true
+codegen-units = 1
+strip = true

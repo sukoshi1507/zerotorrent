@@ -1,0 +1,19 @@
+[package]
+name = "zerotorrent-ui"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "ZeroTorrent screens: ratatui layout drawn on the 320x170 family canvas"
+
+[dependencies]
+zerotorrent-core = { path = "../zerotorrent-core" }
+zerostack-platform = { path = "../zerostack-platform" }
+ratatui.workspace = true
+unicode-width = "0.2"
+ab_glyph.workspace = true
+memmap2.workspace = true
+zerostack-cardputer3d.workspace = true
+
+[lints]
+workspace = true

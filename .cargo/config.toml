@@ -1,0 +1,6 @@
+# Device build: `cargo zigbuild --release --target aarch64-unknown-linux-musl` (musl, static). musl resolves host
+# names from a static binary, which glibc does not do reliably on a device with another glibc, and librqbit talks to
+# trackers itself. zig compiles the C of aws-lc-sys against musl headers; plain aarch64-linux-gnu-gcc does not link.
+# Tests and --png captures run on the host with a plain `cargo test` / `cargo run`.
+[target.aarch64-unknown-linux-musl]
+rustflags = ["-C", "target-feature=+crt-static"]

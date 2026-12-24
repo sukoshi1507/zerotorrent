@@ -1,0 +1,22 @@
+[package]
+name = "zerotorrent-app"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Lightweight BitTorrent client for the CardputerZero"
+
+[[bin]]
+name = "zerotorrent"
+path = "src/main.rs"
+
+[dependencies]
+zerotorrent-core = { path = "../zerotorrent-core" }
+zerotorrent-ui = { path = "../zerotorrent-ui" }
+zerostack-platform = { path = "../zerostack-platform" }
+libc.workspace = true
+png.workspace = true
+zerostack-cardputer3d.workspace = true
+
+[lints]
+workspace = true
