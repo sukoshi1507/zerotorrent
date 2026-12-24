@@ -20,4 +20,4 @@
 - Arrows without Fn: `f` `x` `z` `c`, wherever nothing is being typed.
 - French, English, Japanese, Simplified Chinese (F2).
 - Seen on the device: 2.8 MB/s, 16 MB of memory, download going on with the screen off, closing in 1 s.
-  LocalSend and the phone page were not yet tried from a phone.
+  LocalSend and the phone page were then tried from a phone: both work.
