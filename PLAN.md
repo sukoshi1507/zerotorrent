@@ -144,7 +144,9 @@ Rien n'est publié (tag, push, Store) sans décision explicite du propriétaire.
 - LocalSend **pas encore** raconté dans l'aide : à ajouter quand M5 (réception) sera fait, pour ne pas promettre ce qui n'existe pas.
 - Contrôles : fmt, clippy `-D warnings`, doc, **69 tests** verts ; binaire appareil 8,6 Mo statique.
 
-**Prochaine étape : M6 avancé (.deb) pour le premier essai sur l'appareil par SSH** : `packaging/build-deb.sh` avec `cargo zigbuild`, `.desktop` avec `X-Gh0st-Background=true`, `app-builder.json`, d'après ZeroJanKenPon et zerokiwix. Le propriétaire installe et lance depuis le lanceur (adresse jamais écrite dans le dépôt). À regarder sur l'appareil : mémoire, temps de dessin de l'aide, son, écran éteint, fermeture < 3 s, DNS.
+**M6 en partie fait (24 décembre, 23 h)** : `packaging/build-deb.sh` (`cargo zigbuild`, refuse un binaire dynamique), `.desktop` avec `X-Gh0st-Permissions=network` et `X-Gh0st-Background=true`, `Depends: fonts-noto-cjk`, `Recommends: pipewire-bin | alsa-utils` ; icône de la famille (`tools/make_icon.py` → `assets/logo/zerotorrent.svg`, `packaging/icon.png` 260 px, `assets/images/zerotorrent.png` 100 px) ; `app-builder.json` (ZTOR, network + background_service) ; `README.md`, `THIRD_PARTY.md`. Paquet `dist/ZeroTorrent_0.1.0_rev1_arm64.deb` : 3,0 Mo, 8,5 Mo installés. **Reste pour M6** : `deny.toml`, `check-version.sh`, CI.
+
+**Prochaine étape : M7, premier essai sur l'appareil** (le propriétaire installe et regarde ; adresse jamais écrite dans le dépôt). À voir : l'app apparaît dans le lanceur et démarre ; clavier (Fn + flèches) ; ajout d'un magnet et d'un `.torrent` dans le dossier surveillé ; DNS et trackers ; mémoire (RSS) ; écran éteint pendant un téléchargement (ça doit continuer) ; aide : fluidité, temps de dessin, son ; fermeture < 3 s (journal : « engine stopped in … ms »).
 
 ## 9. Risques
 
