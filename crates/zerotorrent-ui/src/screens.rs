@@ -273,10 +273,9 @@ fn incoming(buf: &mut Buffer, v: &View, from: &str, files: &[(String, u64)]) {
             text.push(Line::styled(format!("+ {}", files.len() - i), st(style::DIM)));
             break;
         }
-        text.push(Line::from(vec![
-            Span::styled(name.clone(), st(style::TEXT)),
-            Span::styled(format!("  {}", i18n::size(v.lang, *size)), st(style::DIM)),
-        ]));
+        // a magnet link has no size yet
+        let size = if *size > 0 { format!("  {}", i18n::size(v.lang, *size)) } else { String::new() };
+        text.push(Line::from(vec![Span::styled(name.clone(), st(style::TEXT)), Span::styled(size, st(style::DIM))]));
     }
     Paragraph::new(text).style(st(style::TEXT)).render(Rect::new(inner.x + 1, inner.y, inner.width - 2, inner.height), buf);
 }

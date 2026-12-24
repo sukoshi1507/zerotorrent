@@ -35,6 +35,20 @@ pub enum ShareEvent {
         file: String,
     },
     Saved(String),
+    /// A magnet link sent as a text message: added if the person accepts.
+    Magnet {
+        from: String,
+        link: String,
+    },
+}
+
+/// The name a magnet link gives its torrent (`dn=`), else the start of its hash.
+pub fn magnet_name(link: &str) -> String {
+    let query = link.split_once('?').map_or("", |(_, q)| q);
+    let param = |key: &str| query.split('&').find_map(|p| p.strip_prefix(key)).map(zerotorrent_send::http::url_decode);
+    param("dn=")
+        .or_else(|| param("xt=urn:btih:").map(|h| format!("{}…", h.chars().take(12).collect::<String>())))
+        .map_or_else(|| "magnet".into(), |n| clean_text(&n, 80))
 }
 
 /// The files a person may be asked about: all `.torrent`, none too big.
@@ -66,7 +80,13 @@ impl Ui for ShareUi {
         self.send(ShareEvent::Incoming { from, files, answer });
         wait.recv_timeout(ASK_TIMEOUT).unwrap_or(false)
     }
-    fn message(&self, _: &DeviceInfo, _: &str) {} // text messages are not for a torrent client
+    fn message(&self, from: &DeviceInfo, text: &str) {
+        // a magnet link is welcome; other texts are not for a torrent client
+        let link = text.trim();
+        if link.starts_with("magnet:?") {
+            self.send(ShareEvent::Magnet { from: clean_text(&from.alias, 40), link: link.to_owned() });
+        }
+    }
     fn saved(&self, path: &Path) {
         self.send(ShareEvent::Saved(path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()));
     }
@@ -99,6 +119,13 @@ mod tests {
     fn meta(name: &str, size: u64) -> FileMeta {
         serde_json::from_value(serde_json::json!({ "id": "1", "fileName": name, "size": size, "fileType": "application/x-bittorrent" }))
             .unwrap()
+    }
+
+    #[test]
+    fn a_magnet_is_named_by_its_dn_or_its_hash() {
+        assert_eq!(magnet_name("magnet:?xt=urn:btih:5a8062c076fa&dn=debian-13.iso&tr=udp%3A%2F%2Fx"), "debian-13.iso");
+        assert_eq!(magnet_name("magnet:?xt=urn:btih:5a8062c076fa85e8056451c0"), "5a8062c076fa…");
+        assert_eq!(magnet_name("magnet:?dn=My+Film"), "My Film");
     }
 
     #[test]

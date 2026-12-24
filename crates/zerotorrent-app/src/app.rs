@@ -47,6 +47,15 @@ pub fn arrow(key: Key) -> Key {
     }
 }
 
+/// What waits for the person's answer to a LocalSend question.
+#[derive(Debug)]
+enum Pending {
+    /// Files: the sender waits for the answer.
+    Files(Sender<bool>),
+    /// A magnet link sent as text: added on yes.
+    Magnet(String),
+}
+
 pub struct App {
     pub lang: Lang,
     pub snapshot: Snapshot,
@@ -66,8 +75,8 @@ pub struct App {
     cues: u32,
     /// The help's music is off (`m`), for the rest of the run.
     pub muted: bool,
-    /// The answer awaited by a LocalSend transfer, and when it was asked.
-    incoming: Option<(Sender<bool>, Instant)>,
+    /// What a LocalSend question is about, and when it was asked.
+    incoming: Option<(Pending, Instant)>,
     /// The phone page's address and code, when it runs.
     pub web: Option<String>,
     pub localsend: bool,
@@ -107,7 +116,15 @@ impl App {
                 }
                 self.help = None;
                 self.overlay = Overlay::Incoming { from, files };
-                self.incoming = Some((answer, now));
+                self.incoming = Some((Pending::Files(answer), now));
+            }
+            ShareEvent::Magnet { from, link } => {
+                if self.incoming.is_some() {
+                    return; // one question at a time
+                }
+                self.help = None;
+                self.overlay = Overlay::Incoming { from, files: vec![(crate::share::magnet_name(&link), 0)] };
+                self.incoming = Some((Pending::Magnet(link), now));
             }
             ShareEvent::Refused { from, file } => self.say(&format!("{} {file} ({from})", tr(l, Str::RefusedNotTorrent)), true, now),
             ShareEvent::Saved(name) => self.say(&format!("{} {name}", tr(l, Str::Received)), false, now),
@@ -115,9 +132,13 @@ impl App {
         self.dirty = true;
     }
 
-    fn answer(&mut self, yes: bool) {
-        if let Some((answer, _)) = self.incoming.take() {
-            let _ = answer.send(yes);
+    fn answer(&mut self, yes: bool, now: Instant) {
+        match self.incoming.take() {
+            Some((Pending::Files(answer), _)) => {
+                let _ = answer.send(yes);
+            }
+            Some((Pending::Magnet(link), _)) if yes => self.send(Command::AddMagnet(link), now),
+            _ => {}
         }
         self.overlay = Overlay::None;
     }
@@ -211,8 +232,8 @@ impl App {
                 _ => {}
             },
             Overlay::Incoming { .. } => match key {
-                Key::Char('1') | Key::Enter => self.answer(true),
-                Key::Char('2') | Key::Esc => self.answer(false),
+                Key::Char('1') | Key::Enter => self.answer(true, now),
+                Key::Char('2') | Key::Esc => self.answer(false, now),
                 _ => {}
             },
             Overlay::Help => match key {
@@ -328,7 +349,7 @@ impl App {
     pub fn tick(&mut self, now: Instant) {
         // the sender stopped waiting: the question goes away
         if self.incoming.as_ref().is_some_and(|(_, at)| now.duration_since(*at) >= ASK_TIMEOUT) {
-            self.answer(false);
+            self.answer(false, now);
             self.dirty = true;
         }
         if self.help.is_some() {
@@ -521,6 +542,11 @@ mod tests {
         a.tick(now + ASK_TIMEOUT);
         assert_eq!((rx.recv(), &a.overlay), (Ok(false), &Overlay::None));
         a.on_share(ShareEvent::Saved("b.torrent".into()), now);
+        // a magnet sent as text: asked, then added
+        a.on_share(ShareEvent::Magnet { from: "Pixel".into(), link: "magnet:?xt=urn:btih:ab&dn=x".into() }, now);
+        assert_eq!(a.overlay, Overlay::Incoming { from: "Pixel".into(), files: vec![("x".into(), 0)] });
+        a.on_key(Key::Enter, now);
+        assert_eq!(a.take_commands(), [Command::AddMagnet("magnet:?xt=urn:btih:ab&dn=x".into())]);
         assert!(a.due(now).is_some(), "said in the banner");
     }
 

@@ -191,7 +191,8 @@ impl<U: Ui> Receiver<U> {
         if let [one] = metas.as_slice() {
             if one.file_type.starts_with("text/") {
                 if let Some(text) = &one.preview {
-                    self.ui.message(&request.info, &crate::protocol::clean_text(text, 500));
+                    // long enough for a magnet link with many trackers (ZeroTorrent adds those sent as text)
+                    self.ui.message(&request.info, &crate::protocol::clean_text(text, 8192));
                     return Ok((204, None));
                 }
             }

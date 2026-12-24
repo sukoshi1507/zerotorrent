@@ -154,7 +154,9 @@ Rien n'est publié (tag, push, Store) sans décision explicite du propriétaire.
 
 **M7, premier essai sur l'appareil (24 déc., 23 h 30 ; Debian 13, aarch64, 414 Mo de RAM)** : paquet installé par le propriétaire ; lancé depuis le lanceur ; LocalSend démarré ; `.torrent` Debian 13.8.0 arm64 netinst déposé par SSH dans le dossier surveillé → ajouté seul (renommé `.added`). **~2,8 Mo/s**, **RSS 15,7 à 16,0 Mo**, 10 fils, 16 % de CPU, 234 Mo encore libres. **Écran éteint** (« paused by the shell ») : processus en état `S` (pas `T`, donc pas gelé), le fichier continue de grossir (+24 Mo en 10 s). Reste à voir : clavier réel, aide (fluidité, son), fermeture < 3 s, reprise après relance, LocalSend et page web depuis un téléphone.
 
-Tests : 129 verts (dont 51 de zerotorrent-send), clippy propre.
+**Essais LocalSend sur l'appareil (24 déc., 23 h 50)**, depuis le PC avec `cargo run --release -p zerotorrent-send --example send -- <ip> <fichier | magnet>` : un `.torrent` → question arrivée écran éteint, acceptée, écrit dans le dossier surveillé, pris 2 s après (« déjà dans la liste », renommé `.added`). **Magnet envoyé comme texte** (idée du propriétaire) → question avec le nom du `dn=`, acceptée, ajouté. Reste : depuis l'appli LocalSend d'un vrai téléphone ; la page web avec son code.
+
+Tests : 130 verts (dont 51 de zerotorrent-send), clippy propre. Paquet de l'essai : `--revision rev2`.
 
 ## 9. Risques
 

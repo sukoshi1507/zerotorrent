@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- A magnet link sent as a text message with LocalSend is asked on screen and added (tried on the device).
+- LocalSend messages are kept up to 8192 characters (magnet links with many trackers).
+- `zerotorrent-send` example `send`: sends files or a magnet link to a device by its address.
+
 ## 0.1.0 - 2026-12-24
 
 - First version: a lightweight BitTorrent client for the CardputerZero on the librqbit engine, with a ratatui layout
