@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/zerotorrent-core", "crates/zerotorrent-ui", "crates/zerotorrent-app", "crates/zerostack-platform"]
+members = ["crates/zerotorrent-core", "crates/zerotorrent-ui", "crates/zerotorrent-app", "crates/zerotorrent-send", "crates/zerostack-platform"]
 
 [workspace.package]
 version = "0.1.0"

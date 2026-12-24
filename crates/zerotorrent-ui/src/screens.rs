@@ -40,6 +40,11 @@ pub enum Overlay {
         row: usize,
         edit: Option<String>,
     },
+    /// A LocalSend transfer waiting for the person's answer: who sends, and the files (name, size).
+    Incoming {
+        from: String,
+        files: Vec<(String, u64)>,
+    },
 }
 
 /// Everything a screen needs, owned by the app.
@@ -56,6 +61,10 @@ pub struct View<'a> {
     pub settings: &'a Settings,
     /// Seconds into the help's demo (used while it is open).
     pub help_t: f32,
+    /// The phone page's address and code when it runs (`http://192.168.1.20:8090  code 123456`).
+    pub web: Option<&'a str>,
+    /// LocalSend runs.
+    pub localsend: bool,
 }
 
 const LIST_ROWS: u16 = ROWS - 2;
@@ -251,6 +260,27 @@ fn delete(buf: &mut Buffer, v: &View) {
     Paragraph::new(text).style(st(style::TEXT)).render(Rect::new(inner.x + 1, inner.y, inner.width - 2, inner.height), buf);
 }
 
+fn incoming(buf: &mut Buffer, v: &View, from: &str, files: &[(String, u64)]) {
+    let inner = window(buf, 8, tr(v.lang, Str::IncomingTitle));
+    let mut text = vec![Line::from(vec![
+        Span::styled(from.to_owned(), st(style::PRIMARY).add_modifier(Modifier::BOLD)),
+        Span::raw(" "),
+        Span::styled(tr(v.lang, Str::IncomingFrom), st(style::DIM)),
+    ])];
+    let room = inner.height as usize - 1;
+    for (i, (name, size)) in files.iter().enumerate() {
+        if i + 1 == room && files.len() > room {
+            text.push(Line::styled(format!("+ {}", files.len() - i), st(style::DIM)));
+            break;
+        }
+        text.push(Line::from(vec![
+            Span::styled(name.clone(), st(style::TEXT)),
+            Span::styled(format!("  {}", i18n::size(v.lang, *size)), st(style::DIM)),
+        ]));
+    }
+    Paragraph::new(text).style(st(style::TEXT)).render(Rect::new(inner.x + 1, inner.y, inner.width - 2, inner.height), buf);
+}
+
 fn detail(buf: &mut Buffer, v: &View) {
     let Some(t) = v.snapshot.torrents.get(v.selected) else { return };
     let l = v.lang;
@@ -299,6 +329,8 @@ fn setting_value(l: Lang, s: &Settings, f: Field) -> String {
         Field::Port if s.listen_port == 0 => tr(l, Str::Auto).to_owned(),
         Field::Port | Field::Dir => s.text(f),
         Field::Upnp => yes_no(s.upnp),
+        Field::LocalSend => yes_no(s.localsend),
+        Field::Web => yes_no(s.web),
     }
 }
 
@@ -311,6 +343,8 @@ fn setting_label(f: Field) -> Str {
         Field::Port => Str::SetPort,
         Field::Upnp => Str::SetUpnp,
         Field::Dir => Str::SetDir,
+        Field::LocalSend => Str::SetLocalSend,
+        Field::Web => Str::SetWeb,
     }
 }
 
@@ -340,7 +374,13 @@ fn settings(buf: &mut Buffer, v: &View, selected: usize, edit: Option<&str>) {
         buf.set_string(inner.x + inner.width - 1 - w, y, &value, st(color).bg(c(bg)).add_modifier(RIGHT));
     }
     let note = Rect::new(inner.x + 1, inner.y + inner.height - 1, inner.width - 2, 1);
-    Paragraph::new(Line::styled(tr(l, Str::NextStart), st(style::DIM))).render(note, buf);
+    // on the LocalSend and web rows, what is running now (what to type on the phone)
+    let line = match (FIELDS[selected], v.web) {
+        (Field::Web, Some(web)) => Line::styled(web.to_owned(), st(style::PRIMARY)),
+        (Field::LocalSend, _) if v.localsend => Line::styled(tr(l, Str::LocalSendOn), st(style::PRIMARY)),
+        _ => Line::styled(tr(l, Str::NextStart), st(style::DIM)),
+    };
+    Paragraph::new(line).render(note, buf);
 }
 
 /// The grid of the screen (kept apart from the painting for the tests).
@@ -359,6 +399,7 @@ pub fn layout(v: &View) -> Buffer {
         Overlay::Add { .. } => &[("Enter", Str::KeyOk), ("Esc", Str::KeyCancel)],
         Overlay::Delete => &[("1", Str::DeleteKeep), ("Esc", Str::KeyCancel)],
         Overlay::Help => &[("Esc", Str::KeyBack), ("F2", Str::KeyLang)],
+        Overlay::Incoming { .. } => &[("1", Str::KeyAccept), ("Esc", Str::KeyRefuse)],
     };
     match v.overlay {
         Overlay::None => {}
@@ -367,6 +408,7 @@ pub fn layout(v: &View) -> Buffer {
         Overlay::Help => {} // drawn by `render`, off the grid
         Overlay::Detail => detail(&mut buf, v),
         Overlay::Settings { row, edit } => settings(&mut buf, v, *row, edit.as_deref()),
+        Overlay::Incoming { from, files } => incoming(&mut buf, v, from, files),
     }
     footer(&mut buf, v, keys);
     buf
@@ -410,6 +452,8 @@ mod tests {
             download_dir: "~/Downloads/torrents",
             watch_dir: "~/Downloads/torrents/watch",
             help_t: 0.0,
+            web: Some("http://192.168.1.20:8090  code 123456"),
+            localsend: true,
         }
     }
 
@@ -452,6 +496,18 @@ mod tests {
     }
 
     #[test]
+    fn the_web_row_shows_the_address_and_code_and_a_transfer_is_asked() {
+        let s = demo::snapshot();
+        let t = text_of(&layout(&view(&s, &Overlay::Settings { row: 8, edit: None }, Lang::Fr)));
+        assert!(t.contains("Page web (téléphone)*") && t.contains("http://192.168.1.20:8090  code 123456"), "{t}");
+        let t = text_of(&layout(&view(&s, &Overlay::Settings { row: 7, edit: None }, Lang::Fr)));
+        assert!(t.contains("Recevoir par LocalSend*") && t.contains("ZeroTorrent"), "{t}");
+        let o = Overlay::Incoming { from: "Pixel 8".into(), files: vec![("debian.torrent".into(), 50_000)] };
+        let t = text_of(&layout(&view(&s, &o, Lang::Fr)));
+        assert!(t.contains("Pixel 8") && t.contains("debian.torrent") && t.contains("accepter"), "{t}");
+    }
+
+    #[test]
     fn the_detail_tells_sizes_speeds_and_folder() {
         let s = demo::snapshot();
         let t = text_of(&layout(&view(&s, &Overlay::Detail, Lang::En)));
@@ -471,6 +527,8 @@ mod tests {
                 Overlay::Detail,
                 Overlay::Settings { row: 0, edit: None },
                 Overlay::Settings { row: 6, edit: Some("/media/sd".into()) },
+                Overlay::Settings { row: 8, edit: None },
+                Overlay::Incoming { from: "Pixel 8".into(), files: vec![("debian.torrent".into(), 50_000); 9] },
             ];
             for o in overlays {
                 let _ = layout(&view(&s, &o, lang));

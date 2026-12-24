@@ -6,14 +6,19 @@ built-in keyboard.
 
 ![list](screenshot/list-fr.png)
 
-- **Add**: `a` to type a magnet link, or drop a `.torrent` file in `~/Downloads/torrents/watch` (it is renamed
-  `.torrent.added` once taken).
+- **Add**: `a` to type a magnet link, drop a `.torrent` file in `~/Downloads/torrents/watch` (it is renamed
+  `.torrent.added` once taken), send one from a phone with **LocalSend** (asked on screen, `.torrent` files only), or
+  use the **phone page**.
 - **Keys**: `↑ ↓` choose, `Enter` detail, `p` pause or resume, `d` remove (files kept or erased), `s` settings,
-  `h` help, `F2` language, `q` quit.
+  `h` help, `F2` language, `q` quit. The arrows also work without Fn as `f` `x` `z` `c` (↑ ↓ ← →) wherever nothing
+  is being typed.
+- **Phone page** (off by default; Settings > Web page, then restart): `http://<cardputer>:8090`, with the 6-digit
+  code shown under that setting. See the list, add magnets and `.torrent` files, pause, remove. Plain HTTP on the
+  local network: the code keeps out other people's phones, not someone who can read the Wi-Fi traffic.
 - **Screen off**: transfers go on with the screen off or behind another app (`X-Gh0st-Background`); the screen is
   kept on only while the help plays.
 - **Settings** (`~/.config/zerotorrent/zerotorrent.toml`): download folder (default `~/Downloads/torrents`),
-  download and upload limits (applied at once), peers per torrent, port, UPnP, language.
+  download and upload limits (applied at once), peers per torrent, port, UPnP, language, LocalSend, phone page.
 - **Seeding** goes on after 100 % by default.
 - French, English, Japanese and Simplified Chinese.
 

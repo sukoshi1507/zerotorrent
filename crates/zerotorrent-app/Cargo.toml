@@ -17,6 +17,9 @@ zerostack-platform = { path = "../zerostack-platform" }
 libc.workspace = true
 png.workspace = true
 zerostack-cardputer3d.workspace = true
+zerotorrent-send = { path = "../zerotorrent-send" }
+serde_json = "1"
+getrandom = "0.2"
 
 [lints]
 workspace = true

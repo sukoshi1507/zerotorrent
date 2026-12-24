@@ -93,6 +93,16 @@ strings! {
     HelpCreditsTitle: "Merci", "Thanks", "謝辞", "致谢";
     HelpHint: "Esc retour    ←→ scène    m son", "Esc back    ←→ scene    m sound", "Esc 戻る    ←→ 場面    m 音", "Esc 返回    ←→ 场景    m 声音";
     HelpScroller: "ZEROTORRENT POUR CARDPUTERZERO ... tapez un magnet, déposez un .torrent, éteignez l'écran : l'essaim travaille pour vous ... salut à toute la famille ZeroStack ...", "ZEROTORRENT FOR THE CARDPUTERZERO ... type a magnet, drop a .torrent, turn the screen off: the swarm works for you ... greetings to the whole ZeroStack family ...", "CARDPUTERZERO のための ZEROTORRENT ... マグネットを入力、.torrent を置いて、画面を消しても群れが働きます ... ZeroStack ファミリーにご挨拶 ...", "为 CARDPUTERZERO 打造的 ZEROTORRENT ... 输入磁力链接，放入 .torrent，关掉屏幕：群体替你干活 ... 向 ZeroStack 全家问好 ...";
+    SetLocalSend: "Recevoir par LocalSend", "Receive with LocalSend", "LocalSend で受信", "通过 LocalSend 接收";
+    SetWeb: "Page web (téléphone)", "Web page (phone)", "ウェブページ（スマホ）", "网页（手机）";
+    LocalSendOn: "Visible sous le nom « ZeroTorrent » dans LocalSend", "Shown as \"ZeroTorrent\" in LocalSend", "LocalSend に「ZeroTorrent」として表示", "在 LocalSend 中显示为“ZeroTorrent”";
+    WebCode: "code", "code", "コード", "代码";
+    IncomingTitle: "Réception LocalSend", "LocalSend transfer", "LocalSend 受信", "LocalSend 接收";
+    IncomingFrom: "veut vous envoyer :", "wants to send you:", "から送信：", "想发送给你：";
+    KeyAccept: "accepter", "accept", "受け取る", "接收";
+    KeyRefuse: "refuser", "refuse", "断る", "拒绝";
+    Received: "Reçu par LocalSend :", "Received with LocalSend:", "LocalSend で受信：", "已通过 LocalSend 接收：";
+    RefusedNotTorrent: "Refusé (seuls les .torrent) :", "Refused (.torrent files only):", "拒否（.torrent のみ）：", "已拒绝（仅限 .torrent）：";
     NoName: "(lecture des métadonnées)", "(reading the metadata)", "（メタデータ取得中）", "（正在获取元数据）";
     KeySettings: "réglages", "settings", "設定", "设置";
     KeyChoose: "choisir", "choose", "選択", "选择";

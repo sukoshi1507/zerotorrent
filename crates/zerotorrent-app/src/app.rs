@@ -2,7 +2,9 @@
 //! The app without its screen and keyboard: what is selected, which window is open, what the keys do. The engine sends
 //! its snapshots and events here and takes the commands; the settings changed on screen are saved by the loop.
 
+use crate::share::{ShareEvent, ASK_TIMEOUT};
 use std::path::PathBuf;
+use std::sync::mpsc::Sender;
 use std::time::{Duration, Instant};
 use zerostack_platform::input::Key;
 use zerotorrent_core::engine::{Command, Event};
@@ -34,6 +36,17 @@ impl HelpClock {
     }
 }
 
+/// The arrows of the CardputerZero are Fn + f, z, x, c: those letters alone move too wherever nothing is being typed.
+pub fn arrow(key: Key) -> Key {
+    match key {
+        Key::Char('f') => Key::Up,
+        Key::Char('x') => Key::Down,
+        Key::Char('z') => Key::Left,
+        Key::Char('c') => Key::Right,
+        k => k,
+    }
+}
+
 pub struct App {
     pub lang: Lang,
     pub snapshot: Snapshot,
@@ -53,6 +66,11 @@ pub struct App {
     cues: u32,
     /// The help's music is off (`m`), for the rest of the run.
     pub muted: bool,
+    /// The answer awaited by a LocalSend transfer, and when it was asked.
+    incoming: Option<(Sender<bool>, Instant)>,
+    /// The phone page's address and code, when it runs.
+    pub web: Option<String>,
+    pub localsend: bool,
 }
 
 impl App {
@@ -72,7 +90,36 @@ impl App {
             help: None,
             cues: 0,
             muted: false,
+            incoming: None,
+            web: None,
+            localsend: false,
         }
+    }
+
+    /// What the LocalSend server reports.
+    pub fn on_share(&mut self, e: ShareEvent, now: Instant) {
+        let l = self.lang;
+        match e {
+            ShareEvent::Incoming { from, files, answer } => {
+                if self.incoming.is_some() {
+                    let _ = answer.send(false); // one at a time: the sender may try again
+                    return;
+                }
+                self.help = None;
+                self.overlay = Overlay::Incoming { from, files };
+                self.incoming = Some((answer, now));
+            }
+            ShareEvent::Refused { from, file } => self.say(&format!("{} {file} ({from})", tr(l, Str::RefusedNotTorrent)), true, now),
+            ShareEvent::Saved(name) => self.say(&format!("{} {name}", tr(l, Str::Received)), false, now),
+        }
+        self.dirty = true;
+    }
+
+    fn answer(&mut self, yes: bool) {
+        if let Some((answer, _)) = self.incoming.take() {
+            let _ = answer.send(yes);
+        }
+        self.overlay = Overlay::None;
     }
 
     fn cue(&mut self) -> u32 {
@@ -133,6 +180,9 @@ impl App {
             self.settings_changed = true;
             return;
         }
+        // nothing is typed outside the magnet window and a settings field being edited
+        let typing = matches!(self.overlay, Overlay::Add { .. } | Overlay::Settings { edit: Some(_), .. });
+        let key = if typing { key } else { arrow(key) };
         match &mut self.overlay {
             Overlay::Add { text } => match key {
                 Key::Esc => self.overlay = Overlay::None,
@@ -158,6 +208,11 @@ impl App {
                     }
                 }
                 Key::Esc => self.overlay = Overlay::None,
+                _ => {}
+            },
+            Overlay::Incoming { .. } => match key {
+                Key::Char('1') | Key::Enter => self.answer(true),
+                Key::Char('2') | Key::Esc => self.answer(false),
                 _ => {}
             },
             Overlay::Help => match key {
@@ -271,6 +326,11 @@ impl App {
     }
 
     pub fn tick(&mut self, now: Instant) {
+        // the sender stopped waiting: the question goes away
+        if self.incoming.as_ref().is_some_and(|(_, at)| now.duration_since(*at) >= ASK_TIMEOUT) {
+            self.answer(false);
+            self.dirty = true;
+        }
         if self.help.is_some() {
             self.dirty = true;
         }
@@ -284,6 +344,9 @@ impl App {
     pub fn due(&self, now: Instant) -> Option<Duration> {
         if self.help.is_some() {
             return Some(HELP_FRAME);
+        }
+        if let Some((_, at)) = &self.incoming {
+            return Some((*at + ASK_TIMEOUT).saturating_duration_since(now));
         }
         self.banner.as_ref().map(|(_, _, at)| (*at + BANNER_FOR).saturating_duration_since(now))
     }
@@ -310,6 +373,8 @@ impl App {
             watch_dir: &watch_dir,
             settings: &self.settings,
             help_t: self.help.map_or(0.0, |h| h.t(now)),
+            web: self.web.as_deref(),
+            localsend: self.localsend,
         };
         f(&view)
     }
@@ -435,6 +500,48 @@ mod tests {
         a.on_key(Key::Char('q'), now);
         assert!(!a.want_quit && !a.animating() && a.music(now).is_none());
         assert_eq!(a.overlay, Overlay::None);
+    }
+
+    #[test]
+    fn a_localsend_transfer_is_asked_and_answered_once() {
+        let (mut a, now) = (app(), Instant::now());
+        let (tx, rx) = std::sync::mpsc::channel();
+        a.on_share(ShareEvent::Incoming { from: "Pixel".into(), files: vec![("a.torrent".into(), 10)], answer: tx }, now);
+        assert!(matches!(a.overlay, Overlay::Incoming { .. }));
+        // a second one while the first is asked is refused at once
+        let (tx2, rx2) = std::sync::mpsc::channel();
+        a.on_share(ShareEvent::Incoming { from: "Other".into(), files: vec![], answer: tx2 }, now);
+        assert_eq!(rx2.recv(), Ok(false));
+        a.on_key(Key::Char('1'), now);
+        assert_eq!(rx.recv(), Ok(true));
+        assert_eq!(a.overlay, Overlay::None);
+        // nobody answers: refused when the sender gives up
+        let (tx, rx) = std::sync::mpsc::channel();
+        a.on_share(ShareEvent::Incoming { from: "Pixel".into(), files: vec![], answer: tx }, now);
+        a.tick(now + ASK_TIMEOUT);
+        assert_eq!((rx.recv(), &a.overlay), (Ok(false), &Overlay::None));
+        a.on_share(ShareEvent::Saved("b.torrent".into()), now);
+        assert!(a.due(now).is_some(), "said in the banner");
+    }
+
+    #[test]
+    fn f_z_x_c_move_without_fn_but_not_while_typing() {
+        let (mut a, now) = (app(), Instant::now());
+        a.on_key(Key::Char('x'), now);
+        assert_eq!(a.selected, 1, "x is down in the list");
+        a.on_key(Key::Char('s'), now);
+        a.on_key(Key::Char('x'), now); // download limit
+        a.on_key(Key::Char('c'), now);
+        assert_eq!(a.take_commands(), [Command::SetLimits { down_kbps: 50, up_kbps: 0 }]);
+        a.on_key(Key::Char('z'), now);
+        a.on_key(Key::Char('f'), now);
+        assert_eq!(a.settings.download_limit_kbps, 0);
+        a.on_key(Key::Esc, now);
+        a.on_key(Key::Char('a'), now);
+        for ch in "fzxc".chars() {
+            a.on_key(Key::Char(ch), now);
+        }
+        assert_eq!(a.overlay, Overlay::Add { text: "fzxc".into() }, "letters of a magnet link stay letters");
     }
 
     #[test]

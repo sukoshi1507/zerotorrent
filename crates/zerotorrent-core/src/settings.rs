@@ -22,7 +22,14 @@ pub struct Settings {
     pub upnp: bool,
     /// fr, en, ja or zh; empty means the system's language.
     pub lang: String,
+    /// Receive `.torrent` files from phones and computers with LocalSend (each transfer is asked on screen).
+    pub localsend: bool,
+    /// The page for adding torrents from a phone's browser (port [`WEB_PORT`], a code shown in the settings).
+    pub web: bool,
 }
+
+/// The port of the phone page.
+pub const WEB_PORT: u16 = 8090;
 
 impl Default for Settings {
     fn default() -> Self {
@@ -34,6 +41,8 @@ impl Default for Settings {
             listen_port: 0,
             upnp: false,
             lang: String::new(),
+            localsend: true,
+            web: false,
         }
     }
 }
@@ -88,9 +97,12 @@ pub enum Field {
     Port,
     Upnp,
     Dir,
+    LocalSend,
+    Web,
 }
 
-pub const FIELDS: [Field; 7] = [Field::Lang, Field::Down, Field::Up, Field::Peers, Field::Port, Field::Upnp, Field::Dir];
+pub const FIELDS: [Field; 9] =
+    [Field::Lang, Field::Down, Field::Up, Field::Peers, Field::Port, Field::Upnp, Field::Dir, Field::LocalSend, Field::Web];
 pub const LANGS: [&str; 4] = ["fr", "en", "ja", "zh"];
 /// Speed limits offered by ← and →, in kB/s (0 = none).
 pub const LIMITS: [u32; 9] = [0, 50, 100, 250, 500, 1000, 2000, 5000, 10_000];
@@ -99,7 +111,7 @@ pub const PEERS: [usize; 6] = [10, 20, 30, 50, 80, 120];
 impl Field {
     /// Taken into account only when the engine starts again.
     pub fn needs_restart(self) -> bool {
-        matches!(self, Field::Peers | Field::Port | Field::Upnp | Field::Dir)
+        matches!(self, Field::Peers | Field::Port | Field::Upnp | Field::Dir | Field::LocalSend | Field::Web)
     }
 
     /// Changed by typing rather than by ← and →.
@@ -132,6 +144,8 @@ impl Settings {
             Field::Up => self.upload_limit_kbps = step_in(&LIMITS, self.upload_limit_kbps, forward),
             Field::Peers => self.peer_limit = step_in(&PEERS, self.peer_limit, forward),
             Field::Upnp => self.upnp = !self.upnp,
+            Field::LocalSend => self.localsend = !self.localsend,
+            Field::Web => self.web = !self.web,
             Field::Port | Field::Dir => {}
         }
         *self != before
@@ -224,6 +238,9 @@ mod tests {
         assert_eq!(s.lang, "zh");
         s.step(Field::Upnp, true);
         assert!(s.upnp);
+        assert!(s.localsend && !s.web, "LocalSend on (asked each time), the phone page off");
+        s.step(Field::Web, true);
+        assert!(s.web && Field::Web.needs_restart());
     }
 
     #[test]

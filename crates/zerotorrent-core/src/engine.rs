@@ -76,6 +76,24 @@ pub struct Engine {
     seen: u64,
 }
 
+/// See [`Engine::remote`].
+#[derive(Clone)]
+pub struct Remote {
+    commands: mpsc::UnboundedSender<Msg>,
+    shared: Arc<Mutex<Shared>>,
+}
+
+impl Remote {
+    pub fn send(&self, c: Command) {
+        let _ = self.commands.send(Msg::Command(c));
+    }
+
+    /// The latest list.
+    pub fn snapshot(&self) -> Snapshot {
+        lock(&self.shared).snapshot.clone()
+    }
+}
+
 enum Msg {
     Command(Command),
     Stop,
@@ -117,6 +135,11 @@ impl Engine {
             self.seen = s.version;
             s.snapshot.clone()
         })
+    }
+
+    /// A handle for another thread (the phone page): it sends commands and reads the list, but cannot stop the engine.
+    pub fn remote(&self) -> Remote {
+        Remote { commands: self.commands.clone(), shared: self.shared.clone() }
     }
 
     pub fn take_events(&self) -> Vec<Event> {
@@ -244,7 +267,10 @@ async fn run(settings: Settings, data_dir: PathBuf, mut rx: mpsc::UnboundedRecei
 pub fn waiting_files(watch: &Path) -> Vec<PathBuf> {
     let mut files: Vec<PathBuf> = std::fs::read_dir(watch)
         .map(|d| {
-            d.filter_map(Result::ok).map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "torrent") && p.is_file()).collect()
+            d.filter_map(Result::ok)
+                .map(|e| e.path())
+                .filter(|p| p.extension().is_some_and(|x| x.eq_ignore_ascii_case("torrent")) && p.is_file())
+                .collect()
         })
         .unwrap_or_default();
     files.sort();

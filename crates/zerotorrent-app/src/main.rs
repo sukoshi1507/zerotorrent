@@ -7,6 +7,8 @@
 mod app;
 mod cli;
 mod log;
+mod share;
+mod web;
 
 use app::App;
 use cli::{Command, Options, Scene};
@@ -16,8 +18,9 @@ use zerostack_cardputer3d::chiptune::{Music, Track};
 use zerostack_platform::input::{Hotplug, Key, KeyRouter, Keypad, Routed};
 use zerostack_platform::{fb, gh0st, screenshot};
 use zerotorrent_core::engine::Engine;
-use zerotorrent_core::settings::Settings;
+use zerotorrent_core::settings::{Settings, WEB_PORT};
 use zerotorrent_core::{demo, paths, Snapshot};
+use zerotorrent_ui::i18n::{tr, Str};
 use zerotorrent_ui::screens;
 use zerotorrent_ui::{Canvas, Fonts, Lang, SCREEN_H, SCREEN_W};
 
@@ -60,8 +63,39 @@ fn start(o: &Options) {
             let lang = o.lang.or_else(|| (!settings.lang.is_empty()).then(|| Lang::from_code(&settings.lang))).unwrap_or(env_lang);
             log::line(&format!("files in {}, peers {} per torrent", settings.download_dir.display(), settings.peer_limit));
             let engine = Engine::start(&settings, &data);
-            let app = App::new(lang, Snapshot::default(), settings);
-            run(app, engine, config.as_deref());
+            let mut app = App::new(lang, Snapshot::default(), settings.clone());
+            let watch = paths::watch_dir(&settings.download_dir);
+            let share = settings.localsend.then(|| share::Share::start(data.join("localsend"), watch.clone())).and_then(|r| match r {
+                Ok(s) => {
+                    log::line(&format!("LocalSend on port {}, files to {}", s.port(), watch.display()));
+                    Some(s)
+                }
+                Err(e) => {
+                    log::line(&format!("LocalSend not started: {e}"));
+                    None
+                }
+            });
+            app.localsend = share.is_some();
+            let web = settings.web.then(|| start_web(&engine, watch, &mut app)).flatten();
+            run(app, engine, share, web, config.as_deref());
+        }
+    }
+}
+
+/// The phone page, with a new code; its address goes to the settings screen.
+fn start_web(engine: &Engine, watch: std::path::PathBuf, app: &mut App) -> Option<web::Web> {
+    let code = web::new_code();
+    let ctx = web::Ctx::new(code.clone(), watch, Box::new(engine.remote()));
+    match web::Web::start(ctx, std::net::SocketAddr::from(([0, 0, 0, 0], WEB_PORT))) {
+        Ok(w) => {
+            let ip = zerotorrent_send::discovery::lan_addresses().first().map_or("<ip>".to_owned(), ToString::to_string);
+            log::line(&format!("web page on http://{ip}:{}", w.port)); // the code stays off the log
+            app.web = Some(format!("http://{ip}:{}  {} {code}", w.port, tr(app.lang, Str::WebCode)));
+            Some(w)
+        }
+        Err(e) => {
+            log::line(&format!("web page not started on port {WEB_PORT}: {e}"));
+            None
         }
     }
 }
@@ -87,6 +121,19 @@ fn capture(o: &Options, lang: Lang, out: &Path) -> Result<(), String> {
         }
         Scene::Help => app.open_help(now, o.at.unwrap_or(2.0)),
         Scene::Detail => app.on_key(Key::Enter, now),
+        Scene::Incoming => {
+            let (answer, _) = std::sync::mpsc::channel();
+            let files = vec![("debian-13.2.0-arm64-netinst.iso.torrent".to_owned(), 51_200)];
+            app.on_share(share::ShareEvent::Incoming { from: "Pixel 8".into(), files, answer }, now);
+        }
+        Scene::Web => {
+            app.web = Some(format!("http://192.168.1.20:{WEB_PORT}  {} 482913", tr(lang, Str::WebCode)));
+            app.settings.web = true;
+            app.on_key(Key::Char('s'), now);
+            for _ in 0..8 {
+                app.on_key(Key::Down, now);
+            }
+        }
         Scene::Settings => {
             app.on_key(Key::Char('s'), now);
             app.on_key(Key::Down, now);
@@ -101,7 +148,7 @@ fn capture(o: &Options, lang: Lang, out: &Path) -> Result<(), String> {
     screenshot::write_png(out, &canvas.to_rgba(), SCREEN_W as u32, SCREEN_H as u32)
 }
 
-fn run(mut app: App, mut engine: Engine, config: Option<&Path>) {
+fn run(mut app: App, mut engine: Engine, share: Option<share::Share>, web: Option<web::Web>, config: Option<&Path>) {
     gh0st::catch_signals();
     // before anything that starts a program: the link's descriptor must not be inherited
     let mut shell = gh0st::Shell::new(Instant::now());
@@ -153,6 +200,10 @@ fn run(mut app: App, mut engine: Engine, config: Option<&Path>) {
             log::line(&format!("{c:?}"));
             engine.send(c);
         }
+        while let Some(e) = share.as_ref().and_then(|s| s.events.try_recv().ok()) {
+            log::line(&format!("localsend: {e:?}"));
+            app.on_share(e, now);
+        }
         for e in engine.take_events() {
             log::line(&format!("{e:?}"));
             app.on_event(&e, now);
@@ -191,6 +242,8 @@ fn run(mut app: App, mut engine: Engine, config: Option<&Path>) {
     }
     drop(music); // no player left behind
     log::line("quit");
+    // the servers end with the process; stopping them first would eat into the 3 s Gh0st OS gives
+    drop((share, web));
     let t = Instant::now();
     let stopped = engine.stop(STOP_WITHIN);
     log::line(&format!("engine {} in {} ms", if stopped { "stopped" } else { "still stopping" }, t.elapsed().as_millis()));

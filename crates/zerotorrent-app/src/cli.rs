@@ -11,7 +11,7 @@ usage: zerotorrent [OPTIONS]
 Without an option the app runs on the CardputerZero's screen.
 
   --png OUT.png      draw one screen of the demo list into a file and leave (no screen, no keyboard)
-    --scene NAME     list, empty, add, delete, help, detail or settings
+    --scene NAME     list, empty, add, delete, help, detail, settings, incoming or web
     --at SECONDS     with the help: this far into its demo (default 2)
   --lang CODE        fr, en, ja or zh
   -h, --help         this text
@@ -28,6 +28,8 @@ pub enum Scene {
     Help,
     Detail,
     Settings,
+    Incoming,
+    Web,
 }
 
 #[derive(Debug, Default, PartialEq)]
@@ -66,7 +68,9 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Command, String> 
                     "help" => Scene::Help,
                     "detail" => Scene::Detail,
                     "settings" => Scene::Settings,
-                    _ => return Err(format!("--scene: {v:?} is not list, empty, add, delete, help, detail or settings")),
+                    "incoming" => Scene::Incoming,
+                    "web" => Scene::Web,
+                    _ => return Err(format!("--scene: {v:?} is not list, empty, add, delete, help, detail, settings, incoming or web")),
                 };
                 scene = true;
             }
