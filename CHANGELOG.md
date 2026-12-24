@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.0 rev3 - 2026-12-25
 
 - A magnet link sent as a text message with LocalSend is asked on screen and added (tried on the device).
 - The LocalSend question is a demo scene in the middle of the screen (starfield, copper bars, wavy title, time

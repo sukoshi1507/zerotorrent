@@ -3,6 +3,7 @@ name = "zerotorrent-send"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+rust-version.workspace = true
 description = "LocalSend v2 compatible file sharing (from zerocart-send, relicensed MIT by its author for ZeroTorrent)"
 
 [dependencies]

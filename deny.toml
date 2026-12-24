@@ -1,0 +1,21 @@
+# cargo deny check
+[licenses]
+# the family's list (ZeroTivi), plus what librqbit and rustls bring: ISC, BSD-3-Clause, MIT-0 (permissive) and
+# CDLA-Permissive-2.0 (webpki-roots, the root certificates)
+allow = ["MIT", "MIT-0", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Zlib", "0BSD", "Unicode-3.0", "CDLA-Permissive-2.0"]
+# MPL-2.0 is copyleft file by file only: used unmodified, it fits an MIT app. One crate, pulled by librqbit-core.
+exceptions = [{ allow = ["MPL-2.0"], crate = "option-ext" }]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+# zerostack-cardputer3d, the family crate, pinned by commit in Cargo.toml
+allow-git = ["https://github.com/sukoshi1507/zerostack-cardputer3d"]
+
+[advisories]
+ignore = [
+    # ringbuf 0.4.8 through librqbit-utp (which requires ^0.4.7, so 0.5.2 cannot be taken): the double free needs an
+    # element whose Drop panics; librqbit-utp keeps bytes (SharedRb<Heap<u8>>), whose drop does nothing. To drop
+    # when librqbit moves to ringbuf 0.5.
+    { id = "RUSTSEC-2026-0293", reason = "only u8 elements in librqbit-utp: their Drop cannot panic" },
+]
