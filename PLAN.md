@@ -158,7 +158,7 @@ Rien n'est publié (tag, push, Store) sans décision explicite du propriétaire.
 
 Tests : 130 verts (dont 51 de zerotorrent-send), clippy propre. Paquet de l'essai : `--revision rev2`.
 
-**Soumission au Store (25 déc., soir)** : `czdev publish` du paquet rev3 → PR https://github.com/CardputerZero/packages/pull/1968, validation CI verte. Le contrôle du Store a demandé un résumé ≤ 80 caractères et des catégories de sa liste (Media, System Tools) : `app-builder.json` corrigé. Vidéo de l'appareil (23 s, sans métadonnées ni GPS) : `dist/video/zerotorrent-demo.mp4`, à poster en commentaire de la PR. **Prochaine étape** : attendre la relecture du mainteneur ; ensuite 0.1.1 (LocalSend raconté dans la démo d'aide).
+**Soumission au Store (25 déc., soir)** : `czdev publish` du paquet rev3 → PR https://github.com/CardputerZero/packages/pull/1968, validation CI verte. Le contrôle du Store a demandé un résumé ≤ 80 caractères et des catégories de sa liste (Media, System Tools) : `app-builder.json` corrigé. Vidéo de l'appareil (23 s, sans métadonnées ni GPS) : `dist/video/zerotorrent-demo.mp4`, postée le 25 déc. en commentaire de la PR (lien vers la release `v0.1.0-rev3`, où elle est jointe). Pour publier à nouveau : `czdev publish` a besoin de `GIT_AUTHOR_NAME/EMAIL` et `GIT_COMMITTER_NAME/EMAIL` (pas d'identité git globale sur ce PC). **Prochaine étape** : attendre la relecture du mainteneur ; ensuite 0.1.1 (LocalSend raconté dans la démo d'aide).
 
 ## 9. Risques
 
